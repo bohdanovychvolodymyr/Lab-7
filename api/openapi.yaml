@@ -1,0 +1,164 @@
+openapi: 3.0.0
+info:
+  title: RestoWeb API Specification
+  description: API для системи онлайн-меню, замовлень та адміністрування ресторану.
+  version: 1.0.0
+
+servers:
+  - url: https://api.restoweb.ua/v1
+    description: Основний сервер продуктивної середи
+
+paths:
+  # Ресурс 1: Меню (аналог /routes)
+  /menu:
+    get:
+      summary: Отримати список усіх страв
+      tags: [Menu]
+      responses:
+        '200':
+          description: Успішне отримання списку
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/MenuItem'
+    post:
+      summary: Додати нову страву (Адмін)
+      tags: [Menu]
+      responses:
+        '201':
+          description: Страву створено
+  /menu/{id}:
+    get:
+      summary: Отримати деталі конкретної страви
+      tags: [Menu]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: Деталі страви знайдено
+        '404':
+          $ref: '#/components/responses/NotFound'
+    put:
+      summary: Оновити інформацію про страву (Адмін)
+      tags: [Menu]
+      responses:
+        '200':
+          description: Дані оновлено
+    delete:
+      summary: Видалити страву з меню (Адмін)
+      tags: [Menu]
+      responses:
+        '204':
+          description: Страву видалено
+
+  # Ресурс 2: Замовлення (аналог /tickets)
+  /orders:
+    get:
+      summary: Отримати список усіх замовлень (Персонал)
+      tags: [Orders]
+      responses:
+        '200':
+          description: Список активних замовлень
+    post:
+      summary: Створити нове замовлення (Гість)
+      tags: [Orders]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Order'
+      responses:
+        '201':
+          description: Замовлення прийнято
+  /orders/{id}:
+    get:
+      summary: Перевірити статус свого замовлення
+      tags: [Orders]
+      responses:
+        '200':
+          description: Статус отримано
+    patch:
+      summary: Змінити статус замовлення (Кухар/Офіціант)
+      description: Наприклад, перевести зі статусу "Готується" у "Готово"
+      tags: [Orders]
+      responses:
+        '200':
+          description: Статус успішно змінено
+
+  # Ресурс 3: Платежі (аналог /payments)
+  /payments:
+    post:
+      summary: Ініціювати оплату замовлення
+      tags: [Payments]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Payment'
+      responses:
+        '200':
+          description: Платіж успішно ініційовано
+  /payments/{id}:
+    get:
+      summary: Перевірити статус транзакції
+      tags: [Payments]
+      responses:
+        '200':
+          description: Інформація про платіж отримана
+
+components:
+  schemas:
+    MenuItem:
+      type: object
+      properties:
+        id_item: { type: integer }
+        category_id: { type: integer }
+        title: { type: string }
+        price: { type: number, format: float }
+        status: { type: string, enum: [available, out_of_stock] }
+
+    Order:
+      type: object
+      properties:
+        id_order: { type: integer }
+        table_number: { type: integer }
+        total_price: { type: number }
+        status: { type: string, enum: [new, cooking, ready, completed] }
+        items:
+          type: array
+          items:
+            type: object
+            properties:
+              item_id: { type: integer }
+              quantity: { type: integer }
+
+    Payment:
+      type: object
+      properties:
+        id_payment: { type: integer }
+        order_id: { type: integer }
+        amount: { type: number }
+        payment_status: { type: string, enum: [pending, success, failed] }
+        method: { type: string, enum: [card, apple_pay, google_pay] }
+
+    ErrorResponse:
+      type: object
+      properties:
+        code: { type: string }
+        message: { type: string }
+
+  responses:
+    NotFound:
+      description: Ресурс не знайдено
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
